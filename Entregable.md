@@ -4,14 +4,19 @@ Elementos 1 a 4 del entregable.
 
 ## 1. Logo del equipo
 
-> TODO: insertar aquí el logo del equipo KeyRing (Sprint 0 — issue #4).
+![Logo de KeyRing](https://raw.githubusercontent.com/Pacha-e/KeyRing/main/frontend/public/logo-keyring.png)
+
+La marca combina una llave y una casa en un solo trazo: el llavero que da nombre al equipo y el inmueble que administra. El bajotítulo, *propiedades en equilibrio*, alude a lo que la aplicación calcula — el balance entre lo que un inmueble produce y lo que cuesta.
+
+Se usa en tres formas: el logotipo completo en la portada, el isotipo cuadrado en la cabecera pública y una variante de tinta clara en la barra lateral, donde el carbón del original no contrastaría contra el fondo oscuro.
 
 ## 2. Modelo verbal definitivo
 
 **KeyRing** es un dashboard web para **propietarios de inmuebles en arriendo**, ya sea corto (tipo Airbnb), por contrato fijo, o ambos.
 
 - **Qué es:** una aplicación web (SPA) donde el propietario registra sus propiedades, los contratos de arriendo y las transacciones (ingresos y gastos) de cada inmueble, y obtiene una visión consolidada del negocio mediante tablas filtrables, gráficos y un mapa.
-- **Alcance (Entregable 1):** front-end SPA construido con Vue 3 + TypeScript. La "base de datos" vive en el LocalStorage del navegador con datos ficticios sembrados en la primera carga. Incluye autenticación con roles (usuario y administrador), 2 CRUDs completos (propiedades, contratos y transacciones), páginas con selectores + tablas + gráficos (Chart.js), un mapa (Leaflet) y páginas exclusivas de administrador. En entregables posteriores la capa de persistencia se reemplazará por una API real.
+- **Alcance (Entregable 1):** front-end SPA construido con Vue 3 + TypeScript. La "base de datos" vive en el LocalStorage del navegador con datos ficticios sembrados en la primera carga. Incluye autenticación con roles, **cuatro CRUD completos** —propiedades, contratos, transacciones y usuarios—, tres páginas que combinan selectores, tabla y gráficos de Chart.js, un mapa con Leaflet y dos páginas exclusivas de administrador. En entregables posteriores la capa de persistencia se reemplazará por una API real, y por cómo está separado el código ese cambio afecta a un solo archivo.
+- **Lo que el sistema responde:** cuánto rinde cada inmueble una vez descontados administración y gastos, qué ciudad concentra la mayor utilidad, de qué fuente llega el ingreso —Airbnb o contrato fijo— y qué contratos están por vencer.
 - **Actores:**
   - **Usuario (propietario):** gestiona sus propiedades, contratos y transacciones; consulta su dashboard.
   - **Administrador:** accede a reportes globales del negocio y a la gestión de usuarios.
@@ -141,22 +146,49 @@ Front-end SPA por capas. La relación cliente-servidor en este entregable es sim
 
 ```mermaid
 flowchart TB
-    subgraph Cliente["Cliente — SPA Vue 3 (navegador)"]
-        V["Vistas (SFC) — una por ruta"]
-        C["Componentes reutilizables<br/>DataTable · FilterSelect · ChartCard · StatCard"]
-        R["Router + Guards<br/>(requiresAuth / requiresAdmin)"]
-        S["Stores (Pinia)"]
-        SV["Servicios<br/>auth · property · contract · transaction"]
-        ST["storage.ts — repositorio genérico"]
-        LS[("LocalStorage<br/>(base de datos simulada)")]
+    subgraph Navegador["Cliente — SPA Vue 3"]
+        direction TB
+        V["<b>Vistas</b> (SFC)<br/>una por ruta"]
+        C["<b>Componentes reutilizables</b><br/>DataTable · FilterSelect · ChartCard<br/>StatCard · StatusBadge"]
+        R["<b>Router + Guards</b><br/>requiresAuth / requiresAdmin"]
+        S["<b>Store de sesión</b> (Pinia)"]
+        SV["<b>Servicios por entidad</b><br/>property · contract · transaction · user · auth"]
+        U["<b>utils/finance</b><br/>cálculo puro"]
+        CFG["<b>config/app.config</b><br/>variables de entorno"]
+        ST["<b>storage.ts</b><br/>repositorio genérico"]
+        LS[("LocalStorage")]
+
         V --> C
         V --> R
-        R --> S
         V --> SV
+        V --> U
+        R --> S
         S --> SV
         SV --> ST
         ST --> LS
+        V -.-> CFG
     end
+
+    API["API REST<br/><i>Entregable 2</i>"]
+    ST -.->|"sustituye a LocalStorage<br/>sin tocar las capas superiores"| API
+
+    style API stroke-dasharray: 5 5
 ```
 
-**Capas:** Vistas → Componentes reutilizables → Router/Guards → Stores (Pinia) → Servicios → Repositorio genérico → LocalStorage. Capas transversales: `interfaces/` (contratos de las 4 entidades del diagrama de clases) y `dtos/` (objetos de creación).
+**Relación cliente–servidor.** En este entregable no hay servidor de aplicación: el navegador descarga la SPA una sola vez desde nginx y toda la lógica corre en el cliente contra LocalStorage. El servidor solo entrega archivos estáticos, y su única regla es devolver `index.html` para cualquier ruta que no sea un archivo, para que el router del cliente pueda resolverla.
+
+**Las capas y su responsabilidad:**
+
+| Capa | Responde a | Nunca hace |
+|---|---|---|
+| Vistas | Orquestar una pantalla | Tocar `storage.ts` |
+| Componentes | Cómo se ve | Llamar servicios |
+| Router + Guards | Qué se muestra y a quién | Lógica de negocio |
+| Store (Pinia) | Quién tiene la sesión | Guardar estado de una sola pantalla |
+| Servicios | Qué datos hay y quién puede verlos | Calcular totales |
+| `utils/finance` | Cuánto suman | Leer o escribir datos |
+| `storage.ts` | Cómo se persiste | Conocer el dominio |
+
+Transversales: `interfaces/` define la forma de las cuatro entidades, `dtos/` los objetos de creación y `config/` los valores que llegan del entorno.
+
+**Por qué importa la separación.** Migrar a la API del Entregable 2 solo reemplaza `storage.ts`. Las vistas, los componentes, los guards y los cálculos quedan intactos, porque ninguno sabe de dónde vienen los datos.
