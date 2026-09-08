@@ -52,6 +52,8 @@ classDiagram
         +number adminFee
         +number otherFixedCosts
         +string ownerId
+        +number latitude
+        +number longitude
     }
 
     class Contract {
@@ -131,6 +133,8 @@ classDiagram
 
 Los identificadores son cadenas porque los genera `crypto.randomUUID()`, no un contador. Las fechas se guardan como texto ISO `YYYY-MM-DD`, que se ordena alfabéticamente igual que cronológicamente y evita problemas de zona horaria.
 
+`Property.latitude` y `Property.longitude` son los dos únicos atributos opcionales del modelo. Se pueden desconocer al registrar un inmueble, y el mapa lo resuelve situándolo cerca del centro de su ciudad en vez de dejarlo fuera. El resto de atributos son obligatorios: si faltara alguno, la entidad no representaría nada útil.
+
 <details>
 <summary>Diagrama original de la fase de diseño</summary>
 
@@ -192,3 +196,14 @@ flowchart TB
 Transversales: `interfaces/` define la forma de las cuatro entidades, `dtos/` los objetos de creación y `config/` los valores que llegan del entorno.
 
 **Por qué importa la separación.** Migrar a la API del Entregable 2 solo reemplaza `storage.ts`. Las vistas, los componentes, los guards y los cálculos quedan intactos, porque ninguno sabe de dónde vienen los datos.
+
+## 5. Enlaces de la entrega
+
+| | |
+|---|---|
+| **Repositorio GitHub** | https://github.com/Pacha-e/KeyRing |
+| **Wiki** | https://github.com/Pacha-e/KeyRing/wiki |
+| **Tablero de tareas** | https://github.com/users/Pacha-e/projects/2 |
+| **Instancia GCP** | _pendiente de desplegar_ |
+
+El procedimiento de despliegue está en [[Despliegue-en-GCP]]. La instancia sirve por **HTTP**, no HTTPS: la máquina no tiene certificado, que es lo previsto para este entregable.

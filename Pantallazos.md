@@ -14,7 +14,9 @@ El propietario ve aquí solo sus inmuebles; el administrador, todos.
 
 Una de las tres páginas que combinan los tres elementos que pide el entregable.
 
-Dos selectores encadenados (ciudad y tipo) filtran a la vez la tabla y los dos gráficos de Chart.js. El primero cuenta cuántos inmuebles hay de cada tipo; el segundo responde una pregunta distinta: cuánto arriendo estimado concentra cada ciudad. La tabla usa el componente reutilizable `DataTable`, con las acciones de editar y eliminar inyectadas por la vista mediante un slot.
+Dos selectores (ciudad y tipo) filtran a la vez la tabla y los dos gráficos de Chart.js. El primero cuenta cuántos inmuebles hay de cada tipo; el segundo responde una pregunta distinta: cuánto arriendo estimado concentra cada ciudad. Cuando hay algún filtro puesto aparece un enlace para limpiarlos.
+
+Los selectores no son el `<select>` del navegador sino el componente `SelectField`: el nativo no permite dar estilo a su lista de opciones porque la dibuja el sistema operativo. La tabla usa `DataTable`, con las acciones de editar y eliminar inyectadas por la vista mediante un slot, y los estados y modalidades se pintan con `StatusBadge`, que decide el color a partir de una tabla única en `utils/badges.ts`.
 
 ![Propiedades](assets/propiedades.png)
 
@@ -22,6 +24,8 @@ Dos selectores encadenados (ciudad y tipo) filtran a la vez la tabla y los dos g
 
 Segunda librería visual del proyecto, además de Chart.js: **Leaflet** sobre teselas de OpenStreetMap, con la URL configurada por variable de entorno.
 
-Cada marcador corresponde a una propiedad visible para la sesión, ubicada por ciudad y desplazada ligeramente para que dos inmuebles de la misma ciudad no queden superpuestos. El globo se construye con nodos del DOM y `textContent`, de modo que el nombre de una propiedad no pueda inyectar marcado.
+Cada marcador corresponde a una propiedad visible para la sesión, situada en las coordenadas del inmueble: “Apartamento El Poblado” cae en El Poblado y no en el centro de Medellín. Un inmueble registrado sin coordenadas se sitúa cerca del centro de su ciudad, desplazado para no taparse con otros en la misma situación.
+
+Al pasar por encima de un marcador se abre el globo con la dirección y el estado; al pulsarlo se navega a la ficha de esa propiedad. El globo se construye con nodos del DOM y `textContent`, de modo que el nombre de una propiedad no pueda inyectar marcado.
 
 ![Mapa de propiedades](assets/mapa.png)

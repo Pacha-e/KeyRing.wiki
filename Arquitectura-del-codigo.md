@@ -317,6 +317,28 @@ fórmula cambia, cambia en un solo lugar.
 Además, al ser puras, son las funciones más fáciles de probar de todo el
 proyecto: entran datos, sale un número, sin montar nada.
 
+### Los otros dos módulos de `utils/`, y por qué están separados
+
+`finance.ts` responde *"¿cuánto suman?"*. Junto a él hay otros dos archivos que
+resuelven repeticiones distintas, y están aparte a propósito porque responden a
+preguntas distintas:
+
+| Archivo | Responde a | Por qué existe |
+|---|---|---|
+| `format.ts` | ¿Cómo se escribe un peso colombiano? | El mismo `toLocaleString('es-CO', …)` estaba repetido en seis vistas. Si mañana se decide mostrar decimales, se cambia aquí |
+| `badges.ts` | ¿De qué color va este estado? | Antes cada vista decidía el color por su cuenta, y el dashboard llegó a pintar de verde cualquier contrato sin mirar su estado |
+
+`badges.ts` no calcula nada: es una tabla de correspondencias entre cada valor de
+los enums del dominio y un tono de `StatusBadge`. Al estar tipada como
+`Record<ContractStatus, BadgeTone>`, **añadir un estado nuevo al enum rompe la
+compilación** hasta que se decida su color. Es la clase de error que conviene que
+salte al compilar y no en la pantalla del docente.
+
+Junto a ellos, `config/chart.config.ts` hace lo mismo con la paleta de los
+gráficos: el verde de ingreso y el rojo de gasto —los mismos de los badges— y los
+dos colores de la marca. Está en `config/` y no en `utils/` porque no es una
+función, son valores.
+
 ## 9. `src/stores/auth.ts` — la sesión
 
 Pinia es el estado **compartido entre vistas**. Aquí solo vive una cosa: quién
@@ -379,11 +401,15 @@ que los hace reutilizables: no saben de dónde salen sus datos.
 
 | Componente | Qué recibe | Qué hace |
 |---|---|---|
-| `DataTable` | `columns`, `rows` | Pinta cualquier tabla. Ofrece un slot `actions` con la fila, para que cada vista ponga sus botones. Muestra "No hay datos" si está vacía |
-| `FilterSelect` | `label`, `options`, `modelValue` | Un desplegable de filtro. Acepta opciones como texto simple o como `{value, label}`, y siempre añade la opción "Todos" |
-| `ChartCard` | `title`, `type`, `chartData` | Envuelve Chart.js. Resuelve el tipo de gráfico por prop: `bar`, `line`, `doughnut` o `pie` |
-| `StatCard` | `title`, `value`, `icon` | La tarjeta de métrica del dashboard |
+| `DataTable` | `columns`, `rows`, `emptyMessage`, `emptyHint` | Pinta cualquier tabla. Slot `actions` con la fila y slot `cell-<clave>` por celda. Las columnas marcadas `align: 'right'` van alineadas a la derecha y no parten de línea, que es lo que necesitan el dinero y las fechas |
+| `SelectField` | `options`, `modelValue`, `label`, `labelVariant` | El desplegable del proyecto. Dibuja la lista con HTML porque el `<select>` nativo no deja darle estilo. Genérico en el tipo del valor |
+| `FilterSelect` | `label`, `options`, `modelValue`, `allLabel` | Envuelve a `SelectField` añadiendo la opción “Todos” delante. Es el que usan las barras de filtro |
+| `FilterBar` | `title` | Agrupa los selectores de un listado en una pieza con fondo propio, para que se lean como un control de la tabla y no como campos sueltos |
+| `ChartCard` | `title`, `type`, `chartData`, `height` | Envuelve Chart.js. Resuelve el tipo por prop: `bar`, `line`, `doughnut` o `pie`. Fija el alto del lienzo y desactiva la relación de aspecto |
+| `StatCard` | `title`, `value`, `icon`, `to`, `hint` | La tarjeta de métrica del dashboard. Con `to` se comporta como enlace a la pantalla donde se gestiona ese dato |
 | `StatusBadge` | `label`, `tone` | Etiqueta de color para estados dentro de las tablas |
+| `PageHeader` | `title`, `subtitle` | El encabezado de todas las pantallas, con un slot `actions` para el botón principal |
+| `AppIcon` | `name`, `size` | Los iconos de trazo, en un solo archivo. Heredan el color del texto que los rodea |
 | `AppNavbar` | — | Navegación. Lee el store para mostrar enlaces según el rol |
 | `AppFooter` | — | Pie de página |
 | `PublicHeader` | — | Cabecera de las páginas públicas |
@@ -408,6 +434,29 @@ contratos, transacciones, reportes y usuarios sin tocarla.
 
 `AppNavbar` es la excepción consciente: sí lee el store, porque su trabajo
 **es** reaccionar a la sesión. No lee datos de negocio.
+
+### Por qué existe `SelectField`
+
+Es el único componente del proyecto que reimplementa algo que el navegador ya
+trae, así que conviene poder justificarlo: un `<select>` nativo **no permite dar
+estilo a su lista de opciones**, porque la dibuja el sistema operativo y el CSS
+de la página no la alcanza. Con el nativo, la caja se podía integrar con la marca
+pero la lista desplegada seguía siendo ajena.
+
+El coste de dibujarla con HTML es tener que devolver a mano todo lo que el
+control nativo daba gratis, y por eso `SelectField` incluye:
+
+- Teclado completo: flechas para moverse, `Inicio` y `Fin` para ir a los
+  extremos, `Enter` o espacio para elegir, `Escape` y `Tab` para cerrar.
+- Cierre al pulsar fuera, con el listener global montado **solo mientras la
+  lista está abierta**.
+- Roles `combobox`, `listbox` y `option`, con `aria-expanded`, `aria-selected` y
+  la etiqueta enlazada por `aria-labelledby`.
+
+Además es **genérico en el tipo del valor** (`generic="T extends string | number"`).
+Enlazado con `v-model` a un campo de tipo `PropertyType`, lo que emite sigue
+siendo `PropertyType`: si alguien pasara una opción de otro enum, falla al
+compilar en vez de fallar en ejecución.
 
 ## 12. `src/views/` — una vista por ruta
 
