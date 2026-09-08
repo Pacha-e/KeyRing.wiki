@@ -73,6 +73,9 @@ No, y conviene decirlo sin rodeos. Es control de navegación en el cliente: cual
 **¿Por qué no hay objetos anidados en el modelo?**
 Cada entidad guarda la clave del otro extremo: `Property.ownerId`, `Contract.propertyId`, `Transaction.propertyId`. Es lo que corresponde a un almacén por colecciones, y es también lo que devolverá la API, así que el modelo no cambia al migrar.
 
+**¿Por qué todos los `id` son `string`?**
+Porque son UUID v4, que son cadenas. LocalStorage no tiene un contador central que pudiera entregar «el siguiente número»: habría que guardar el último id aparte por colección, y dos pestañas abiertas podrían leer el mismo valor y duplicar. El UUID no necesita coordinación. Además es lo que devolverá la API del Entregable 2 —los ids de texto son lo habitual en bases reales, como el ObjectId de Mongo—, así que el modelo no cambia al migrar. Y de regalo: `number` en JavaScript es float64 y los enteros de 64 bits pierden precisión; como un id solo se compara por igualdad y jamás se suma ni se ordena, `string` es el tipo honesto. En el código los emite `generateId()` en `storage.ts`: usa `crypto.randomUUID()` cuando el contexto lo permite (HTTPS o localhost) y construye el mismo UUID a mano cuando no, que es lo que pasa al servir la app por HTTP en la instancia.
+
 **¿Por qué las fechas son texto y no `Date`?**
 Se guardan como ISO `YYYY-MM-DD`. Así se ordenan alfabéticamente igual que cronológicamente, se comparan con `<` sin convertir, y no hay sorpresas de zona horaria al serializar a JSON.
 
