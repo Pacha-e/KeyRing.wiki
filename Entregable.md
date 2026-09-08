@@ -204,6 +204,6 @@ Transversales: `interfaces/` define la forma de las cuatro entidades, `dtos/` lo
 | **Repositorio GitHub** | https://github.com/Pacha-e/KeyRing |
 | **Wiki** | https://github.com/Pacha-e/KeyRing/wiki |
 | **Tablero de tareas** | https://github.com/users/Pacha-e/projects/2 |
-| **Instancia GCP** | _pendiente de desplegar_ |
+| **Instancia GCP** | http://34.58.221.78 |
 
 El procedimiento de despliegue está en [[Despliegue-en-GCP]]. La instancia sirve por **HTTP**, no HTTPS: la máquina no tiene certificado, que es lo previsto para este entregable.
