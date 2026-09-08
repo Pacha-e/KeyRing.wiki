@@ -360,10 +360,10 @@ meta: { requiresAuth: true, requiresAdmin: true }
 Y un único `beforeEach` las hace cumplir, antes de mostrar nada:
 
 ```ts
-if (to.name === 'login' && auth.isAuthenticated) return { name: 'dashboard' }
-if (to.meta.requiresAuth && !auth.isAuthenticated)
+if (to.name === 'login' && authStore.isAuthenticated) return { name: 'dashboard' }
+if (to.meta.requiresAuth && !authStore.isAuthenticated)
   return { name: 'login', query: { redirect: to.fullPath } }
-if (to.meta.requiresAdmin && !auth.isAdmin) return { name: 'dashboard' }
+if (to.meta.requiresAdmin && !authStore.isAdmin) return { name: 'dashboard' }
 ```
 
 Tres reglas que cubren todos los casos: quien ya entró no vuelve al login; quien
@@ -523,3 +523,36 @@ por qué el código está organizado así.
 
 Si al escribir código una capa necesita hacer algo de la columna "No debe", casi
 siempre significa que falta una función en la capa de al lado.
+
+## 15. Convenciones de nombres
+
+Hay **una sola** forma de nombrar cada cosa. Si encuentras dos, es un error que
+hay que corregir, no una alternativa válida.
+
+| Elemento | Convención | Ejemplo |
+|---|---|---|
+| Vistas y componentes | `PascalCase.vue` | `PropertyList.vue` |
+| Servicios, stores, utils | `camelCase.ts` | `property.service.ts` |
+| Interfaces y DTOs | `PascalCase.ts` | `UserInterface.ts` |
+| Store de sesión en una vista | `authStore` | `const authStore = useAuthStore()` |
+| Lista cargada de un servicio | `visibleX` | `visibleProperties` |
+| Resultado de aplicar filtros | `matchingX` | `matchingTransactions` |
+| Valor elegido en un selector | `selectedX` | `selectedCity` |
+| Datos de la tabla | `tableRows`, `tableColumns` | |
+| Estado de un formulario | `xForm` | `propertyForm` |
+| Mensaje de error de formulario | `formError` | |
+| Id del registro en edición | `editingXId` | `editingUserId` |
+| Booleano | `isX` | `isEditing`, `isFormVisible` |
+| Recargar un listado | `reloadFromStorage()` | |
+| Cargar un formulario desde la ruta | `loadFormFromRoute()` | |
+| Construir un registro vacío | `buildEmptyX()` | `buildEmptyContract()` |
+| Validar antes de guardar | `findValidationError()` | Devuelve el mensaje o `null` |
+| Guardar | `saveX()` | `saveTransaction()` |
+
+**Idioma.** Los identificadores van en **inglés**; los comentarios y todo el texto
+que ve el usuario, en **español**. Nunca mezclados dentro del mismo nombre.
+
+**Funciones.** Empiezan por verbo y dicen la acción completa. `sumAmountsByMonth`
+en lugar de `sumByMonth`; `loadFormFromRoute` en lugar de `load`, porque cargar
+un formulario y recargar un listado no son la misma operación aunque ambas
+"carguen".
