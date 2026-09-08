@@ -1,23 +1,27 @@
 # Pantallazos
 
-Las 3 secciones más importantes de la aplicación en funcionamiento.
-
-> TODO (Sprint 3 — issue #21): tomar las capturas finales con la app desplegada y reemplazar los placeholders.
+Las tres secciones más importantes de la aplicación, capturadas sobre los datos que se siembran en la primera carga.
 
 ## 1. Dashboard
 
-Resumen del negocio: tarjetas de estadísticas (propiedades, contratos activos, ingreso del mes) y gráficos Chart.js.
+Primera pantalla tras iniciar sesión. Resume el negocio en cuatro tarjetas calculadas sobre los datos que la sesión puede ver: número de propiedades, contratos activos, ingresos del mes en curso y balance neto.
 
-*(pendiente)*
+El propietario ve aquí solo sus inmuebles; el administrador, todos.
 
-## 2. Propiedades — selector + tabla + gráfico
+![Dashboard](assets/dashboard.png)
 
-Listado de propiedades con filtro por selector (ciudad/tipo/estado), tabla reutilizable y gráfico Chart.js.
+## 2. Propiedades — selectores, tabla y gráficos
 
-*(pendiente)*
+Una de las tres páginas que combinan los tres elementos que pide el entregable.
 
-## 3. Mapa de propiedades (Leaflet)
+Dos selectores encadenados (ciudad y tipo) filtran a la vez la tabla y los dos gráficos de Chart.js. El primero cuenta cuántos inmuebles hay de cada tipo; el segundo responde una pregunta distinta: cuánto arriendo estimado concentra cada ciudad. La tabla usa el componente reutilizable `DataTable`, con las acciones de editar y eliminar inyectadas por la vista mediante un slot.
 
-Mapa interactivo con marcadores de las propiedades por ciudad.
+![Propiedades](assets/propiedades.png)
 
-*(pendiente)*
+## 3. Mapa de propiedades
+
+Segunda librería visual del proyecto, además de Chart.js: **Leaflet** sobre teselas de OpenStreetMap, con la URL configurada por variable de entorno.
+
+Cada marcador corresponde a una propiedad visible para la sesión, ubicada por ciudad y desplazada ligeramente para que dos inmuebles de la misma ciudad no queden superpuestos. El globo se construye con nodos del DOM y `textContent`, de modo que el nombre de una propiedad no pueda inyectar marcado.
+
+![Mapa de propiedades](assets/mapa.png)
