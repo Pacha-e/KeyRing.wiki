@@ -15,6 +15,7 @@
 - [[Entregable]] — logo, modelo verbal, diagrama de clases y diagrama de arquitectura
 - [[Guia-de-estilo]] — cómo se usa el linter (ESLint) y Prettier en el proyecto
 - [[Reglas-de-programacion]] — reglas esenciales por categoría (rutas, vistas, componentes, servicios, stores, estilos, git)
+- [[Arquitectura-del-codigo]] — recorrido archivo por archivo: qué hace cada capa y cómo se comunican entre sí
 - [[Pantallazos]] — capturas de las 3 secciones más importantes de la aplicación
 
 ## Repositorio y tablero
