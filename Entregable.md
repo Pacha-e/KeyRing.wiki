@@ -19,9 +19,121 @@ Elementos 1 a 4 del entregable.
 
 ## 3. Diagrama de clases
 
-Cuatro clases de dominio: `User`, `Property`, `Contract` y `Transaction`, con las enumeraciones `PropertyType`, `RentalMode`, `PropertyStatus`, `ContractStatus`, `TransactionType` e `IncomeSource`.
+Cuatro clases de dominio —`User`, `Property`, `Contract` y `Transaction`— con siete enumeraciones. Cada clase tiene su interfaz en `frontend/src/interfaces/` y los enums viven en `enums.ts`.
 
-![Diagrama de clases](assets/diagrama-clases.jpeg)
+```mermaid
+classDiagram
+    class User {
+        +string id
+        +string fullName
+        +string email
+        +string password
+        +string phone
+        +string city
+        +string memberSince
+        +UserRole role
+        +string[] properties
+    }
+
+    class Property {
+        +string id
+        +string name
+        +string address
+        +string city
+        +PropertyType type
+        +RentalMode rentalMode
+        +PropertyStatus status
+        +number estimatedMonthlyRent
+        +number adminFee
+        +number otherFixedCosts
+        +string ownerId
+    }
+
+    class Contract {
+        +string id
+        +string propertyId
+        +number fixedRent
+        +string startDate
+        +string endDate
+        +string tenantName
+        +string tenantContact
+        +ContractStatus status
+    }
+
+    class Transaction {
+        +string id
+        +string propertyId
+        +TransactionType type
+        +TransactionSource source
+        +number amount
+        +string date
+        +string description
+    }
+
+    class UserRole {
+        <<enumeration>>
+        ADMIN
+        USER
+    }
+    class PropertyType {
+        <<enumeration>>
+        HOUSE
+        APARTMENT
+        FARM
+    }
+    class RentalMode {
+        <<enumeration>>
+        AIRBNB
+        FIXED_CONTRACT
+        BOTH
+    }
+    class PropertyStatus {
+        <<enumeration>>
+        ACTIVE
+        VACANT
+    }
+    class ContractStatus {
+        <<enumeration>>
+        ACTIVE
+        EXPIRED
+        TERMINATED
+    }
+    class TransactionType {
+        <<enumeration>>
+        INCOME
+        EXPENSE
+    }
+    class TransactionSource {
+        <<enumeration>>
+        AIRBNB
+        CONTRACT
+        OTHER
+    }
+
+    User "1" --> "0..*" Property : es dueño de
+    Property "1" --> "0..*" Contract : se arrienda mediante
+    Property "1" --> "0..*" Transaction : registra
+    User --> UserRole
+    Property --> PropertyType
+    Property --> RentalMode
+    Property --> PropertyStatus
+    Contract --> ContractStatus
+    Transaction --> TransactionType
+    Transaction --> TransactionSource
+```
+
+**Cómo se representan las relaciones.** No hay objetos anidados: cada entidad guarda la clave del otro extremo (`Property.ownerId`, `Contract.propertyId`, `Transaction.propertyId`). Es lo que corresponde a un almacén por colecciones como LocalStorage, y es también lo que hará la API del Entregable 2, así que el modelo no cambia al migrar.
+
+Los identificadores son cadenas porque los genera `crypto.randomUUID()`, no un contador. Las fechas se guardan como texto ISO `YYYY-MM-DD`, que se ordena alfabéticamente igual que cronológicamente y evita problemas de zona horaria.
+
+<details>
+<summary>Diagrama original de la fase de diseño</summary>
+
+![Diagrama de clases inicial](assets/diagrama-clases.jpeg)
+
+Se conserva como referencia. El diagrama de arriba es el vigente: el original no incluía `UserRole` —del que dependen las páginas de administrador—, llamaba `IncomeSource` a lo que en el código es `TransactionSource`, y modelaba las relaciones con arreglos de objetos en lugar de claves foráneas.
+
+</details>
 
 ## 4. Diagrama de arquitectura
 
