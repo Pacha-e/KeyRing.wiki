@@ -10,7 +10,9 @@ Cinco minutos antes, con todo abierto y probado:
 
 | Qué | Cómo |
 |---|---|
-| Datos limpios | Abrir la consola del navegador (F12) y ejecutar `localStorage.clear()`, luego recargar. La siembra vuelve a correr y los números son los de siempre. |
+| API corriendo | En la terminal 1: `cd backend && npm run start` — debe responder "API KeyRing is running" en `http://localhost:3000/api` |
+| Frontend corriendo | En la terminal 2: `cd frontend && npm run dev` — la app en `http://localhost:5173` |
+| Datos limpios | Si hace falta reponer los datos: borrar `backend/database.sqlite` y reiniciar la API; el seed vuelve a correr |
 | Sesión cerrada | Empezar en la portada pública, sin haber entrado. La demostración empieza desde fuera. |
 | Pestañas abiertas | 1) la aplicación · 2) el repositorio en GitHub · 3) la wiki · 4) el editor con el código |
 | Zoom del navegador | 100 %. Con más, el dashboard no cabe y hay que desplazarse en medio de la demostración. |
@@ -102,11 +104,13 @@ Mostrar los tres gráficos y el resumen por propiedad. Mover el rango de meses p
 
 ### 9. El código (2–3 min)
 
-Abrir el editor y contar **la arquitectura por capas**, apoyándose en el diagrama de la wiki:
+Abrir el editor y contar **la arquitectura fullstack por capas**, apoyándose en el diagrama de la wiki:
 
-> «Ninguna vista habla con LocalStorage. Una vista llama a un servicio, el servicio llama a `storage.ts`, y solo `storage.ts` sabe que hay un LocalStorage debajo. Por eso, cuando en el Entregable 2 esto pase a una API real, cambia un archivo.»
+> «Ninguna vista habla con axios ni con HTTP. Una vista llama a un servicio, el servicio usa el cliente compartido `http.ts`, y solo esa capa sabe que hay una API Nest.js debajo con SQLite. La primera versión persistía en LocalStorage y al migrar a la API las vistas quedaron intactas — esa migración ya ocurrió, no es una promesa.»
 
-Es el argumento más fuerte que tiene el proyecto. Mostrar `storage.ts` y un servicio cualquiera al lado.
+Es el argumento más fuerte que tiene el proyecto. Mostrar `http.ts` y un servicio cualquiera al lado, y de ahí saltar al backend: controlador → servicio con las reglas → repositorio TypeORM.
+
+Si preguntan por la regla más difícil: contar la de integridad referencial — la API responde 404 si un contrato apunta a una propiedad que no existe, y esa regla la cazó la suite de verificación cuando todavía se podían crear contratos huérfanos.
 
 Después, DRY con un ejemplo concreto:
 
@@ -132,8 +136,9 @@ Por si preguntan directamente por el checklist:
 | Chart.js + otra librería | Chart.js y Leaflet |
 | 2 CRUD | Cuatro: propiedades, contratos, transacciones, usuarios |
 | Las 4 clases implementadas | `User`, `Property`, `Contract`, `Transaction` |
-| Datos ficticios en la primera carga | `seed.ts`; se demuestra con `localStorage.clear()` y recargar |
-| DRY y ETC | `utils/finance.ts`, `utils/format.ts`, `utils/badges.ts`, `storage.ts` genérico |
+| Datos ficticios en la primera carga | El seed de la API (`backend/src/seed/`) siembra SQLite al primer arranque; se demuestra borrando `database.sqlite` y reiniciando |
+| DRY y ETC | `utils/finance.ts`, `utils/format.ts`, `utils/badges.ts`, `http.ts` cliente compartido |
+| API + persistencia | Nest.js + TypeORM + SQLite (backend/), consumida con axios |
 
 ---
 
@@ -141,6 +146,6 @@ Por si preguntan directamente por el checklist:
 
 - **No hacer la demostración con la sesión ya iniciada.** Se pierde la parte de roles, que es de lo más sólido que hay.
 - **No leer el código en voz alta línea por línea.** Contar la decisión, no la sintaxis.
-- **No decir «esto lo hicimos rápido» ni «esto está feo».** Si algo es una limitación consciente, se cuenta como decisión: «en este entregable la persistencia es LocalStorage porque el alcance es el front-end».
-- **No abrir la consola del navegador durante la demostración** salvo para enseñar la siembra. Un aviso cualquiera distrae.
+- **No decir «esto lo hicimos rápido» ni «esto está feo».** Si algo es una limitación consciente, se cuenta como decisión: «el login va por query param porque es el alcance del tutorial; el siguiente paso es POST con hash».
+- **No abrir la consola del navegador durante la demostración.** Si hay que mostrar algo del backend, usar la terminal con los logs de la API.
 - **Si algo falla en vivo:** recargar y seguir. Está la wiki con los pantallazos como respaldo.

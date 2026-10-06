@@ -15,7 +15,7 @@ Se usa en tres formas: el logotipo completo en la portada, el isotipo cuadrado e
 **KeyRing** es un dashboard web para **propietarios de inmuebles en arriendo**, ya sea corto (tipo Airbnb), por contrato fijo, o ambos.
 
 - **Qué es:** una aplicación web (SPA) donde el propietario registra sus propiedades, los contratos de arriendo y las transacciones (ingresos y gastos) de cada inmueble, y obtiene una visión consolidada del negocio mediante tablas filtrables, gráficos y un mapa.
-- **Alcance (Entregable 1):** front-end SPA construido con Vue 3 + TypeScript. La "base de datos" vive en el LocalStorage del navegador con datos ficticios sembrados en la primera carga. Incluye autenticación con roles, **cuatro CRUD completos** —propiedades, contratos, transacciones y usuarios—, tres páginas que combinan selectores, tabla y gráficos de Chart.js, un mapa con Leaflet y dos páginas exclusivas de administrador. En entregables posteriores la capa de persistencia se reemplazará por una API real, y por cómo está separado el código ese cambio afecta a un solo archivo.
+- **Alcance:** aplicación **fullstack** — SPA en Vue 3 + TypeScript que consume una API Nest.js (TypeORM + SQLite) por HTTP con axios. Incluye autenticación con roles validada en el servidor, **cuatro CRUD completos** —propiedades, contratos, transacciones y usuarios—, tres páginas que combinan selectores, tabla y gráficos de Chart.js, un mapa con Leaflet y dos páginas exclusivas de administrador. La API siembra la base de datos con datos ficticios al primer arranque.
 - **Lo que el sistema responde:** cuánto rinde cada inmueble una vez descontados administración y gastos, qué ciudad concentra la mayor utilidad, de qué fuente llega el ingreso —Airbnb o contrato fijo— y qué contratos están por vencer.
 - **Actores:**
   - **Usuario (propietario):** gestiona sus propiedades, contratos y transacciones; consulta su dashboard.
@@ -37,7 +37,6 @@ classDiagram
         +string city
         +string memberSince
         +UserRole role
-        +string[] properties
     }
 
     class Property {
@@ -129,9 +128,9 @@ classDiagram
     Transaction --> TransactionSource
 ```
 
-**Cómo se representan las relaciones.** No hay objetos anidados: cada entidad guarda la clave del otro extremo (`Property.ownerId`, `Contract.propertyId`, `Transaction.propertyId`). Es lo que corresponde a un almacén por colecciones como LocalStorage, y es también lo que hará la API del Entregable 2, así que el modelo no cambia al migrar.
+**Cómo se representan las relaciones.** No hay objetos anidados: cada entidad guarda la clave del otro extremo (`Property.ownerId`, `Contract.propertyId`, `Transaction.propertyId`). En la base de datos esas claves son relaciones reales (`ManyToOne` con `RelationId` en TypeORM), y la API **no permite** crear un contrato o una transacción que apunte a una propiedad inexistente: responde 404 y la fila huérfana es imposible.
 
-Los identificadores son cadenas porque los genera `crypto.randomUUID()`, no un contador. Las fechas se guardan como texto ISO `YYYY-MM-DD`, que se ordena alfabéticamente igual que cronológicamente y evita problemas de zona horaria.
+Los identificadores son cadenas porque son **UUID** generados por la base de datos, no contadores. Las fechas se guardan como texto ISO `YYYY-MM-DD`, que se ordena alfabéticamente igual que cronológicamente y evita problemas de zona horaria.
 
 `Property.latitude` y `Property.longitude` son los dos únicos atributos opcionales del modelo. Se pueden desconocer al registrar un inmueble, y el mapa lo resuelve situándolo cerca del centro de su ciudad en vez de dejarlo fuera. El resto de atributos son obligatorios: si faltara alguno, la entidad no representaría nada útil.
 
@@ -146,7 +145,7 @@ Se conserva como referencia. El diagrama de arriba es el vigente: el original no
 
 ## 4. Diagrama de arquitectura
 
-Front-end SPA por capas. La relación cliente-servidor en este entregable es simulada: la capa de servicios persiste en el LocalStorage del navegador; en el siguiente entregable se reemplaza por llamados HTTP a la API.
+Aplicación **fullstack**: SPA Vue 3 en el cliente y API Nest.js en el servidor, comunicadas por HTTP (axios). La capa de servicios del frontend es la única que conoce el transporte.
 
 ```mermaid
 flowchart TB
@@ -159,8 +158,7 @@ flowchart TB
         SV["<b>Servicios por entidad</b><br/>property · contract · transaction · user · auth"]
         U["<b>utils/finance</b><br/>cálculo puro"]
         CFG["<b>config/app.config</b><br/>variables de entorno"]
-        ST["<b>storage.ts</b><br/>repositorio genérico"]
-        LS[("LocalStorage")]
+        HTTP["<b>http.ts</b> (axios)<br/>cliente compartido"]
 
         V --> C
         V --> R
@@ -168,34 +166,51 @@ flowchart TB
         V --> U
         R --> S
         S --> SV
-        SV --> ST
-        ST --> LS
+        SV --> HTTP
         V -.-> CFG
+        HTTP -.-> CFG
     end
 
-    API["API REST<br/><i>Entregable 2</i>"]
-    ST -.->|"sustituye a LocalStorage<br/>sin tocar las capas superiores"| API
+    subgraph Servidor["Servidor — API Nest.js (backend/)"]
+        direction TB
+        CTRL["<b>Controladores</b> (uno por entidad)"]
+        SRV["<b>Servicios</b> con las reglas de dominio"]
+        REPO["<b>TypeORM</b> repositorios"]
+        DB[("SQLite")]
+        SEED["<b>seed</b> al primer arranque"]
 
-    style API stroke-dasharray: 5 5
+        CTRL --> SRV
+        SRV --> REPO
+        REPO --> DB
+        SEED -.-> REPO
+    end
+
+    HTTP -->|"HTTP /api"| CTRL
+
+    style Navegador fill:#eef6ff
+    style Servidor fill:#f0fdf4
 ```
 
-**Relación cliente–servidor.** En este entregable no hay servidor de aplicación: el navegador descarga la SPA una sola vez desde nginx y toda la lógica corre en el cliente contra LocalStorage. El servidor solo entrega archivos estáticos, y su única regla es devolver `index.html` para cualquier ruta que no sea un archivo, para que el router del cliente pueda resolverla.
+**Relación cliente–servidor.** El navegador descarga la SPA desde nginx y de ahí habla con la API por HTTP: axios hace las peticiones y la API responde JSON. Los datos viven en SQLite detrás de la API; la sesión abierta se conserva en el navegador solo para no repetir el login en cada recarga.
 
 **Las capas y su responsabilidad:**
 
 | Capa | Responde a | Nunca hace |
 |---|---|---|
-| Vistas | Orquestar una pantalla | Tocar `storage.ts` |
+| Vistas | Orquestar una pantalla | Tocar `http.ts` o axios |
 | Componentes | Cómo se ve | Llamar servicios |
 | Router + Guards | Qué se muestra y a quién | Lógica de negocio |
 | Store (Pinia) | Quién tiene la sesión | Guardar estado de una sola pantalla |
 | Servicios | Qué datos hay y quién puede verlos | Calcular totales |
 | `utils/finance` | Cuánto suman | Leer o escribir datos |
-| `storage.ts` | Cómo se persiste | Conocer el dominio |
+| `http.ts` | Cómo se habla con la API | Conocer el dominio |
+| Controladores | Traducir HTTP a llamadas de servicio | Reglas de negocio |
+| Servicios API | Las reglas del dominio | Hablar HTTP |
+| TypeORM | Cómo se persiste en SQLite | Conocer el dominio |
 
-Transversales: `interfaces/` define la forma de las cuatro entidades, `dtos/` los objetos de creación y `config/` los valores que llegan del entorno.
+Transversales: `interfaces/` define la forma de las cuatro entidades, `dtos/` los objetos de creación (en el backend, validados con class-validator) y `config/` los valores que llegan del entorno.
 
-**Por qué importa la separación.** Migrar a la API del Entregable 2 solo reemplaza `storage.ts`. Las vistas, los componentes, los guards y los cálculos quedan intactos, porque ninguno sabe de dónde vienen los datos.
+**Por qué importa la separación.** La primera versión persistía en LocalStorage; la migración a la API reemplazó únicamente `storage.ts` por `http.ts` y volvió `async` la capa de servicios. Las vistas, los componentes, los guards y los cálculos quedaron intactos, porque ninguno sabe de dónde vienen los datos.
 
 ## 5. Enlaces de la entrega
 

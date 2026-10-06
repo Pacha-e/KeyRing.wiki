@@ -8,7 +8,7 @@ Reglas esenciales del proyecto KeyRing. Si un push no las sigue, el arquitecto l
 2. Toda vista es un **Single File Component** con `<script setup lang="ts">`.
 3. Toda variable de entorno se define en el archivo de entorno local (prefijo `VITE_`); **nunca** se sube al repo ni se hardcodea un valor de configuración.
 4. DRY: si la misma lógica aparece 2 veces, se extrae (componente, servicio o util).
-5. ETC (*Easier to Change*): las vistas no conocen LocalStorage; solo hablan con servicios/stores. Cambiar la persistencia por una API no debe tocar las vistas.
+5. ETC (*Easier to Change*): las vistas no conocen axios ni HTTP; solo hablan con servicios/stores. Cambiar la API de dirección o de tecnología no debe tocar las vistas.
 
 ## Rutas (`src/router/`)
 
@@ -23,14 +23,14 @@ Reglas esenciales del proyecto KeyRing. Si un push no las sigue, el arquitecto l
 
 ## Componentes (`src/components/`)
 
-11. Los componentes reutilizables (`DataTable`, `FilterSelect`, `ChartCard`, `StatCard`) son **presentacionales**: reciben props, emiten eventos, no llaman servicios ni conocen LocalStorage.
+11. Los componentes reutilizables (`DataTable`, `FilterSelect`, `ChartCard`, `StatCard`) son **presentacionales**: reciben props, emiten eventos, no llaman servicios ni conocen la API.
 12. Props tipadas con `defineProps<{...}>()` y eventos con `defineEmits<{...}>()`.
 13. Antes de crear una tabla, un selector de filtro, un gráfico o una tarjeta de resumen, **usa el componente reutilizable existente**.
 
 ## Servicios (`src/services/`)
 
-14. Toda lectura/escritura de datos pasa por un servicio; **ningún componente o vista toca `storage.ts` directamente**.
-15. Un servicio por entidad (`property.service.ts`, `contract.service.ts`, ...), construido sobre el repositorio genérico `storage.ts`.
+14. Toda lectura/escritura de datos pasa por un servicio; **ningún componente o vista toca `http.ts` ni axios directamente**.
+15. Un servicio por entidad (`property.service.ts`, `contract.service.ts`, ...), construido sobre el cliente HTTP compartido `http.ts`. Los servicios son `async`: la respuesta de la API tarda.
 16. Las operaciones de creación reciben el DTO correspondiente de `src/dtos/`.
 
 ## Interfaces y DTOs (`src/interfaces/`, `src/dtos/`)

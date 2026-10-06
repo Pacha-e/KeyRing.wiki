@@ -6,9 +6,10 @@ código sin tener que abrirlo.
 
 ## 1. La idea en una frase
 
-KeyRing es una **SPA**: el navegador descarga la aplicación una sola vez y a
-partir de ahí todo ocurre sin recargar la página. No hay servidor propio todavía;
-la "base de datos" es el **LocalStorage** del navegador.
+KeyRing es una **SPA** que habla con una **API propia**: el navegador descarga la
+aplicación una sola vez y a partir de ahí todo ocurre sin recargar la página.
+Los datos ya no viven en el navegador sino en **SQLite**, detrás de una API
+**Nest.js** que corre aparte (carpeta `backend/`).
 
 El código está organizado en **capas**, y la regla que las gobierna es que cada
 capa solo habla con la de abajo:
@@ -20,35 +21,41 @@ Vistas  ─────►  Componentes reutilizables
    │
    ├──────────►  Store de Pinia (quién tiene la sesión abierta)
    │
-   ├──────────►  Servicios  ──────►  storage.ts  ──────►  LocalStorage
-   │                                                       (el navegador)
+   ├──────────►  Servicios  ──────►  http.ts (axios)  ──────►  API Nest.js ──────►  SQLite
+   │                                                              (backend/)
    └──────────►  utils/finance.ts (cálculos puros, sin datos propios)
 ```
 
-**Por qué importa esta separación.** En el Entregable 2 la persistencia deja de
-ser LocalStorage y pasa a ser una API. Cuando eso ocurra, el único archivo que
-cambia es `storage.ts`. Las vistas ni se enteran. Eso es el principio ETC
-(*Easier to Change*) aplicado de forma concreta, no como frase de manual.
+**Por qué importa esta separación.** La primera versión persistía en
+LocalStorage del navegador. Al migrar a la API, lo único que cambió en el
+frontend fue la capa de servicios: `storage.ts` fue reemplazado por `http.ts`
+(axios) y cada función pasó de leer el navegador a hacer una petición HTTP.
+Las vistas solo cambiaron sus llamadas a `async`/`await`. Eso es el principio
+ETC (*Easier to Change*) aplicado de forma concreta, no como frase de manual —
+y ya no es una promesa: es lo que pasó.
 
 ## 2. Raíz del repositorio
 
 ```
 KeyRing/
-├── .gitignore     Qué NO se sube a GitHub, para todo el repositorio
-├── README.md      Cómo ejecutar el proyecto y cuál es la ruta principal
-└── frontend/      El proyecto Vue completo
+├── .gitignore           Qué NO se sube a GitHub, para todo el repositorio
+├── README.md            Cómo ejecutar el proyecto (backend + frontend)
+├── docker-compose.yml   API + frontend juntos en dos contenedores (Tutorial 08)
+├── backend/             La API Nest.js (TypeORM + SQLite)
+└── frontend/            El proyecto Vue completo
 ```
 
-Esta estructura es la del curso: el proyecto vive dentro de `frontend/` porque en
-el Entregable 2 se le suma una carpeta hermana `fullstack/` con la API. Por eso
-hay **dos** `.gitignore`: el de la raíz cubre el repositorio entero
-(`**/node_modules/`) y el de `frontend/` cubre el proyecto Vue.
+Esta estructura es la del curso (Tutoriales 06–08): el proyecto Vue vive en
+`frontend/` y la API en `backend/`. Por eso hay **varios** `.gitignore`: el de
+la raíz cubre el repositorio entero (`**/node_modules/`), el de `frontend/` el
+proyecto Vue y el de `backend/` la API (que además ignora `dist/` y la base de
+datos `*.sqlite`, que se siembra sola al primer arranque).
 
-Un detalle contraintuitivo: **`dist/` sí se versiona**, cuando normalmente un
-build compilado jamás se sube. La razón es el despliegue: la máquina virtual de
-Google Cloud clona el repositorio y construye la imagen Docker a partir del build
-ya compilado, sin instalar Node. Si `dist/` no estuviera en el repositorio, no
-habría nada que servir.
+Un detalle contraintuitivo: **`frontend/dist/` sí se versiona**, cuando
+normalmente un build compilado jamás se sube. La razón es el despliegue: la
+máquina virtual de Google Cloud clona el repositorio y construye la imagen
+Docker del frontend a partir del build ya compilado, sin instalar Node. Si
+`dist/` no estuviera en el repositorio, no habría nada que servir.
 
 ## 3. `frontend/` — archivos de configuración
 
@@ -96,15 +103,15 @@ Estos tres archivos son la cadena que pone la aplicación en pantalla.
 **`index.html`** carga `src/main.ts`. **`main.ts`** hace cuatro cosas en orden:
 
 ```ts
-seedDatabase()                 // 1. siembra datos ficticios si es la primera vez
+document.title = `${APP_NAME} — Gestión de arriendos`   // 1. título desde la configuración
 const app = createApp(App)     // 2. crea la aplicación a partir de App.vue
 app.use(createPinia())         // 3. activa el manejo de estado
 app.use(router)                // 4. activa las rutas
 app.mount('#app')              //    y la inyecta en el <div id="app">
 ```
 
-El orden importa: la siembra ocurre **antes** de montar, porque el store de
-sesión se hidrata al crearse y necesita que los usuarios ya existan.
+Ya no hay siembra aquí: los datos ficticios los crea **la API** al primer
+arranque (`backend/src/seed/`). El frontend solo consume.
 
 **`App.vue`** es el marco que rodea a todas las páginas: la barra de navegación
 arriba, el pie abajo, y en medio un `<router-view />`. Ese `<router-view />` es un
@@ -133,7 +140,7 @@ TypeScript. Ninguna contiene lógica: solo describen la forma de los datos.
 
 | Archivo | Describe |
 |---|---|
-| `UserInterface.ts` | Un usuario: nombre, correo, credencial, teléfono, ciudad, antigüedad, rol y los ids de sus propiedades |
+| `UserInterface.ts` | Un usuario: nombre, correo, credencial, teléfono, ciudad, antigüedad y rol. Las propiedades que posee no viven aquí: se consultan por `Property.ownerId` |
 | `PropertyInterface.ts` | Un inmueble: nombre, dirección, ciudad, tipo, modalidad de arriendo, estado, arriendo estimado, administración, otros costos y el id de su dueño |
 | `ContractInterface.ts` | Un contrato: propiedad, canon, fechas de inicio y fin, arrendatario, contacto y estado |
 | `TransactionInterface.ts` | Un movimiento: propiedad, tipo (ingreso o gasto), fuente, monto, fecha y descripción |
@@ -192,103 +199,123 @@ Es DRY aplicado a los tipos, no solo al código.
 
 ## 7. `src/services/` — la única puerta a los datos
 
-Esta es la capa más importante del proyecto. **Ninguna vista ni componente puede
-importar `storage.ts`**: todos pasan por un servicio. Es la regla 14 de las
+Esta es la capa más importante del proyecto. **Ninguna vista ni componente
+importa `http.ts` ni axios**: todos pasan por un servicio. Es la regla 14 de las
 [[Reglas-de-programacion]].
 
-### `storage.ts` — el repositorio genérico
+### `http.ts` — el cliente compartido
 
-Es el único archivo que habla con el navegador. Guarda cada colección como un
-arreglo JSON bajo su propia clave:
+Es el único archivo que conoce el transporte. Crea **una instancia de axios**
+con la URL base de la API y la comparte con todos los servicios:
 
 ```ts
-export const STORAGE_KEYS = {
-  users: 'keyring_users',
-  properties: 'keyring_properties',
-  contracts: 'keyring_contracts',
-  transactions: 'keyring_transactions',
-}
+export const http = axios.create({ baseURL: API_BASE_URL })
 ```
 
-Y expone cinco operaciones **genéricas**, que sirven para las cuatro entidades:
-
-| Función | Qué hace |
-|---|---|
-| `findAll<T>(key)` | Devuelve la colección completa |
-| `findById<T>(key, id)` | Un registro, o `null` |
-| `insert<T>(key, nuevo)` | Genera un id con `crypto.randomUUID()` e inserta |
-| `applyChanges<T>(key, id, cambios)` | Modifica solo los campos indicados |
-| `deleteById(key, id)` | Elimina |
-
-El `<T>` es lo que evita cuatro copias de este archivo. `findAll<PropertyInterface>`
-devuelve propiedades tipadas; `findAll<UserInterface>` devuelve usuarios. Una sola
-implementación, cuatro entidades: eso es DRY.
-
-Dos decisiones defensivas que conviene poder explicar:
-
-- `readCollection` está envuelto en `try/catch` y devuelve `[]` si el JSON está
-  corrupto. Si un usuario edita el LocalStorage a mano, la app arranca vacía en
-  vez de romperse en blanco.
-- `applyChanges` termina con `{ ...registro, ...cambios, id }`. El `id` va **al
-  final** a propósito: aunque alguien mande un id distinto entre los cambios, el
-  original gana y el registro no puede cambiar de identidad.
+La URL base sale de la configuración (`VITE_API_BASE_URL` en
+`src/config/app.config.ts`), nunca escrita dentro de cada servicio: al
+desplegar, la IP de la API cambia en un solo archivo de entorno y no en cuatro.
+También expone `apiErrorMessage(error)`, que traduce el error HTTP a un mensaje
+en español para los formularios.
 
 ### Los cuatro servicios de entidad
 
 `property.service.ts`, `contract.service.ts`, `transaction.service.ts` y
-`user.service.ts`. Todos importan el repositorio como namespace:
+`user.service.ts`. Todos importan el cliente compartido:
 
 ```ts
-import * as storage from './storage'
+import { http } from './http'
 ```
 
-Así, en el punto de uso se lee `storage.findAll(storage.STORAGE_KEYS.properties)`
-y queda a la vista que se está tocando la persistencia.
-
-Cada uno expone `list`, `listForUser`, `findById`, `create`, `update` y `remove`,
-más las consultas propias de su entidad. **La pieza clave es `listForUser`:**
+Cada uno expone `list`, `listForUser`, `findById`, `create`, `update` y
+`remove` — todos **`async`**, porque una petición HTTP tarda. **La pieza clave
+es `listForUser`:**
 
 ```ts
-export function listForUser(user: SessionUser | null): PropertyInterface[] {
+export async function listForUser(user: SessionUser | null): Promise<PropertyInterface[]> {
   if (!user) return []
-  const allProperties = list()
-  return user.role === UserRole.ADMIN
-    ? allProperties
-    : allProperties.filter((property) => property.ownerId === user.id)
+  const { data } = await http.get<PropertyInterface[]>('/api/properties', {
+    params: { role: user.role, userId: user.id },
+  })
+  return data
 }
 ```
 
 Es lo que hace verdad el modelo verbal: el administrador ve todo el negocio, el
-propietario solo sus inmuebles. Contratos y transacciones lo heredan preguntando
-primero qué propiedades ve el usuario:
+propietario solo sus inmuebles. **La regla vive en la API** (`findVisible` del
+backend), que filtra por rol y dueño; el frontend solo pasa quién es el usuario
+en sesión. Contratos y transacciones lo heredan de la misma forma: la API
+devuelve solo los de las propiedades visibles.
+
+`findById` traduce el 404 de la API a `null`, para que las vistas no tengan que
+manejar errores HTTP al cargar un formulario:
 
 ```ts
-const visibles = new Set(propertyService.listForUser(user).map((p) => p.id))
-return list().filter((c) => visibles.has(c.propertyId))
+const existing = await propertyService.findById(propertyId.value)
+if (!existing) router.replace({ name: 'properties' })
 ```
 
-`user.service.ts` añade las **guardas de integridad**: `countAdmins()` y
+`user.service.ts` mantiene las **guardas de integridad**: `emailTaken()` y
 `blockedFromRemoval()`, que impiden que alguien se elimine a sí mismo o que el
-sistema se quede sin ningún administrador. Están en el servicio y no en la vista
-a propósito: son reglas del negocio, no de la pantalla.
+sistema se quede sin ningún administrador. La API las hace cumplir también — el
+frontend las duplica solo para dar respuesta inmediata en pantalla.
 
-### `auth.service.ts` y `seed.ts`
+### `auth.service.ts`
 
-**`auth.service.ts`** valida correo y credencial contra la colección de usuarios y
-guarda la sesión. El detalle importante:
+**`auth.service.ts`** valida correo y credencial **contra la API** y guarda la
+sesión en LocalStorage para que sobreviva recargas. El detalle importante:
 
 ```ts
 export type SessionUser = Omit<UserInterface, 'password'>
 ```
 
-La credencial se **borra** del objeto antes de guardarlo como sesión. Aunque el
-almacenamiento sea ficticio, la sesión nunca la contiene.
+La API **nunca** devuelve contraseñas en sus respuestas, así que la sesión no
+puede contener una aunque quiera. El login es una petición HTTP; si las
+credenciales no coinciden, el backend responde `null` y el servicio lo propaga.
 
-**`seed.ts`** crea los datos de demostración la primera vez que se abre la app.
-Usa una bandera (`keyring_seeded`) para no duplicarlos en cada recarga, y calcula
-las fechas con `isoDateDaysAgo(n)` en vez de escribirlas fijas, para que los
-datos siempre se vean recientes. También expone `resetDatabase()` para volver a
-empezar desde la consola del navegador.
+## 7b. `backend/` — la API Nest.js
+
+La otra mitad del proyecto. Mismo patrón de capas, ahora del lado del servidor:
+
+```
+backend/src/
+├── main.ts                 Arranque: prefijo global /api y CORS
+├── app.module.ts           Conecta TypeORM (SQLite) con todos los módulos
+├── domain/enums.ts         Las mismas uniones de literales del dominio
+├── home/                   GET /api → ping ("API KeyRing is running")
+├── users/                  Entidad, DTO, servicio, controlador, módulo
+├── properties/             idem
+├── contracts/              idem
+├── transactions/           idem
+└── seed/                   Siembra SQLite al primer arranque (OnModuleInit)
+```
+
+Cada entidad tiene su propio módulo con el patrón del Tutorial 06:
+**entidad** (TypeORM) → **DTO** (class-validator) → **servicio** (las reglas)
+→ **controlador** (traduce HTTP) → **módulo** (los conecta).
+
+**Las reglas de dominio viven en los servicios, no en los controladores.**
+`ContractsService.assertValid()` rechaza un canon de cero o fechas incoherentes
+con `BadRequestException` y mensaje en español. `findPropertyOrThrow()`
+responde 404 si un contrato apunta a una propiedad que no existe — por eso una
+fila huérfana es imposible, y esta regla la detectó la suite de verificación
+cuando la API aún permitía crearlas.
+
+**Las relaciones.** `Contract.property` es un `ManyToOne` real hacia `Property`
+con `@RelationId` exponiendo el id plano que consume el frontend. La lección
+aprendida (y la razón de que exista `findPropertyOrThrow`): asignar el id plano
+a un `@RelationId` **no persiste la relación** — hay que asignar el objeto
+entidad. El seed lo hacía bien; los servicios ahora también.
+
+**El seed** (`seed.service.ts`) corre en `onModuleInit`: si las tablas están
+vacías, crea los dos usuarios, seis propiedades, cuatro contratos y las
+transacciones de los últimos tres meses con las fechas calculadas respecto a
+hoy, para que los datos siempre se vean recientes.
+
+**CORS configurable.** `main.ts` lee `CORS_ORIGIN` del entorno (lista separada
+por comas) y por defecto acepta los orígenes de desarrollo (`5173`) y del
+compose (`8081`). Al desplegar, el origen del frontend se agrega en el
+`docker-compose.yml` sin tocar código.
 
 ## 8. `src/utils/finance.ts` — la aritmética, en un solo sitio
 
@@ -483,19 +510,20 @@ vive en `components/`.
 ```ts
 const visibleProperties = ref<PropertyInterface[]>([])   // 1. estado local
 
-function reloadFromStorage(): void {                      // 2. cómo se llena
-  visibleProperties.value = propertyService.listForUser(authStore.user)
+async function reloadFromApi(): Promise<void> {           // 2. cómo se llena
+  visibleProperties.value = await propertyService.listForUser(authStore.user)
 }
 
-onMounted(reloadFromStorage)                              // 3. se llena al entrar
+onMounted(() => void reloadFromApi())                     // 3. se llena al entrar
 
 const matchingProperties = computed(() => ...)            // 4. se deriva lo demás
 ```
 
-Lo importante del paso 3 y 4: cada vez que se crea, edita o elimina algo, la vista
-vuelve a llamar `reloadFromStorage()`. Sin eso, la fila borrada seguiría en
-pantalla hasta recargar. Y todo lo que se muestra es `computed`, así que basta
-cambiar un filtro para que tabla y gráfico se recalculen solos.
+La función se llama `reloadFromApi` — antes era `reloadFromStorage`. Cada vez
+que se crea, edita o elimina algo, la vista vuelve a llamar `reloadFromApi()`.
+Sin eso, la fila borrada seguiría en pantalla hasta recargar. Y todo lo que se
+muestra es `computed`, así que basta cambiar un filtro para que tabla y gráfico
+se recalculen solos.
 
 ### Detalles concretos que vale la pena conocer
 
@@ -540,21 +568,22 @@ transacción**:
    `actions` que `TransactionList` le pasó a `DataTable`.
 2. `DataTable` **no sabe** qué hace ese botón. Solo entrega la fila al slot.
 3. Se ejecuta `deleteTransaction(id)` en la vista, que pide confirmación.
-4. La vista llama `transactionService.remove(id)`. **No toca LocalStorage.**
-5. El servicio traduce eso a
-   `storage.deleteById(storage.STORAGE_KEYS.transactions, id)`.
-6. `storage.ts` lee la colección, filtra el registro y reescribe el arreglo JSON.
-   **Es el único punto donde se toca el navegador.**
-7. La vista llama `reloadFromStorage()`, que vuelve a pedir la lista al servicio
-   filtrada por sesión.
+4. La vista llama `transactionService.remove(id)`. **No toca axios ni la API.**
+5. El servicio traduce eso a `http.delete('/api/transactions/' + id)` — la
+   petición HTTP sale hacia la API.
+6. La API (Nest.js) enruta la petición al controlador, que delega en
+   `TransactionsService.remove()`, que borra el registro de SQLite.
+7. La vista llama `reloadFromApi()`, que vuelve a pedir la lista al servicio
+   filtrada por sesión — otra petición HTTP, contra la misma API.
 8. Al cambiar `visibleTransactions`, Vue recalcula `matchingTransactions`,
    `tableRows` e `incomeVsExpenseChart`, porque los tres son `computed`.
 9. Tabla y gráfico se repintan solos. Nadie los actualizó a mano.
 
-Ahora imagina el Entregable 2, cuando los datos vengan de una API. Cambia
-**únicamente el paso 6**. Los pasos 1 a 5 y 7 a 9 quedan idénticos. Eso es lo que
-compra la separación en capas, y es exactamente el argumento a dar si preguntan
-por qué el código está organizado así.
+Y si mañana la API cambia de dirección o de tecnología, lo único que se toca es
+`http.ts` y la configuración. Los pasos 1 a 4 y 7 a 9 quedan idénticos. Eso es
+lo que compra la separación en capas, y es exactamente el argumento a dar si
+preguntan por qué el código está organizado así — con la prueba de que la
+migración de LocalStorage a la API ya lo demostró.
 
 ## 14. Resumen de responsabilidades
 
@@ -562,13 +591,13 @@ por qué el código está organizado así.
 |---|---|---|
 | `interfaces/` | ¿Qué forma tienen los datos? | Contener lógica |
 | `dtos/` | ¿Qué viaja al crear algo? | Duplicar campos a mano |
-| `storage.ts` | ¿Cómo se guarda? | Conocer el dominio |
+| `http.ts` | ¿Cómo se habla con la API? | Conocer el dominio |
 | `services/` | ¿Qué datos hay y quién los ve? | Calcular totales |
 | `utils/finance.ts` | ¿Cuánto suman? | Leer o escribir datos |
 | `stores/` | ¿Quién tiene la sesión? | Guardar estado de una sola pantalla |
 | `router/` | ¿Qué se muestra y quién puede? | Contener lógica de negocio |
 | `components/` | ¿Cómo se ve? | Llamar servicios |
-| `views/` | ¿Cómo se orquesta una pantalla? | Tocar `storage.ts` |
+| `views/` | ¿Cómo se orquesta una pantalla? | Tocar `http.ts` o axios |
 
 Si al escribir código una capa necesita hacer algo de la columna "No debe", casi
 siempre significa que falta una función en la capa de al lado.
@@ -592,7 +621,7 @@ hay que corregir, no una alternativa válida.
 | Mensaje de error de formulario | `formError` | |
 | Id del registro en edición | `editingXId` | `editingUserId` |
 | Booleano | `isX` | `isEditing`, `isFormVisible` |
-| Recargar un listado | `reloadFromStorage()` | |
+| Recargar un listado | `reloadFromApi()` | |
 | Cargar un formulario desde la ruta | `loadFormFromRoute()` | |
 | Construir un registro vacío | `buildEmptyX()` | `buildEmptyContract()` |
 | Validar antes de guardar | `findValidationError()` | Devuelve el mensaje o `null` |
