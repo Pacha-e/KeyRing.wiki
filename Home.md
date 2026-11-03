@@ -1,8 +1,8 @@
 # KeyRing
 
-**KeyRing** es un dashboard web para propietarios de inmuebles en arriendo (corto tipo Airbnb y/o contrato fijo). Permite registrar propiedades, contratos y transacciones (ingresos/gastos), y visualizar el desempeño del negocio con tablas, filtros y gráficos.
+**KeyRing** es un dashboard para propietarios de inmuebles en arriendo. Organiza propiedades, contratos y transacciones, y presenta tablas, filtros, gráficos y un mapa. El repositorio incluye una SPA Vue, una API Nest y una aplicación Nuxt híbrida para el Entregable 2.
 
-**Curso:** Ingeniería de Software para Aplicaciones Web — Entregable 1 Parte 1 (SPA Vue 3 + TypeScript)
+**Curso:** Ingeniería de Software para Aplicaciones Web.
 
 ## Integrantes
 
@@ -12,21 +12,18 @@
 
 ## Páginas de esta wiki
 
-**Del entregable**
+- [[Entregable]] — modelo, clases, arquitectura y enlaces.
+- [[Arquitectura-del-codigo]] — responsabilidades y recorrido de los datos.
+- [[Guia-de-estilo]] y [[Reglas-de-programacion]] — herramientas y convenciones.
+- [[Pantallazos]] — capturas históricas que requieren actualización.
+- [[Preguntas-y-respuestas]] y [[Guion-de-la-presentacion]] — material de estudio y sustentación.
+- [[Despliegue-en-GCP]] — configuración y verificaciones necesarias para la instancia.
 
-- [[Entregable]] — logo, modelo verbal, diagrama de clases, diagrama de arquitectura y enlaces
-- [[Guia-de-estilo]] — cómo se usa el linter (ESLint) y Prettier en el proyecto
-- [[Reglas-de-programacion]] — reglas esenciales por categoría (rutas, vistas, componentes, servicios, stores, estilos, git)
-- [[Pantallazos]] — capturas de las 3 secciones más importantes de la aplicación
-
-**Para estudiar el proyecto y sustentarlo**
-
-- [[Arquitectura-del-codigo]] — recorrido archivo por archivo: qué hace cada capa y cómo se comunican entre sí
-- [[Preguntas-y-respuestas]] — lo que es razonable que pregunten en la sustentación, respondido y con el archivo donde está la prueba
-- [[Guion-de-la-presentacion]] — qué abrir antes, en qué orden contarlo y qué demostrar en cada pantalla
-- [[Despliegue-en-GCP]] — procedimiento completo, desde crear la máquina virtual hasta comprobar que responde
-
-## Repositorio y tablero
+## Enlaces
 
 - Código: https://github.com/Pacha-e/KeyRing
-- Tablero de tareas: https://github.com/users/Pacha-e/projects/2
+- Tablero: https://github.com/users/Pacha-e/projects/2
+- Instancia indicada para la entrega: http://35.253.187.162
+- Nuxt en la instancia: http://35.253.187.162:3001
+
+Las direcciones son las indicadas para la entrega; su disponibilidad y la revisión desplegada deben comprobarse por separado.
